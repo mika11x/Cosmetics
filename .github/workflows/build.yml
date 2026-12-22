@@ -16,7 +16,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: cosmetics-mod
-          path: build/libs/*.jarname: build
+                    path: build/libs/*.jar
 on: [push, workflow_dispatch]
 jobs:
   build:
