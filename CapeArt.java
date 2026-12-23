@@ -6,6 +6,27 @@ import net.minecraft.util.math.MathHelper;
 public final class CapeArt {
     public static final int W = 40, H = 64;
 
+    private static final class Frame {
+        long time = -1;
+        final int[] pixels = new int[W * H];
+    }
+
+    private static final java.util.Map<Cosmetic, Frame> CACHE = new java.util.HashMap<>();
+
+    /** Ein Bild wird nur 15-mal pro Sekunde neu berechnet und von allen geteilt. */
+    public static int[] frame(Cosmetic c) {
+        Frame f = CACHE.computeIfAbsent(c, key -> new Frame());
+        long now = System.currentTimeMillis() / 66;
+        if (f.time != now) {
+            f.time = now;
+            float t = (now % 100_000) * 1.32F;
+            for (int y = 0; y < H; y++)
+                for (int x = 0; x < W; x++)
+                    f.pixels[y * W + x] = pixel(c, x, y, t) & 0xFFF0F0F0; // ähnliche Farben zusammenlegen
+        }
+        return f.pixels;
+    }
+
     public static int pixel(Cosmetic c, int px, int py, float t) {
         float x = px / 2F, y = py / 2F; // 0..20 und 0..32
         float dx = x - 9.75F, dy = y - 15.5F;

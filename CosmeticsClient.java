@@ -1,6 +1,8 @@
 package de.meinmod.cosmetics;
 
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
@@ -20,6 +22,25 @@ public class CosmeticsClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         Cosmetic.load();
+        Online.register();
+
+        // Cosmetics mit anderen Spielern austauschen
+        String[] lastSent = {null};
+        ClientPlayNetworking.registerGlobalReceiver(Sync.Payload.ID, (payload, context) ->
+                Cosmetic.OTHERS.put(payload.player(), Cosmetic.parseLook(payload.look())));
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> lastSent[0] = null);
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            Cosmetic.OTHERS.clear();
+            Online.forget();
+        });
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (client.player == null || client.player.age % 10 != 0) return;
+            String look = Cosmetic.myLook();
+            if (!look.equals(lastSent[0]) && ClientPlayNetworking.canSend(Sync.Payload.ID)) {
+                ClientPlayNetworking.send(new Sync.Payload(client.player.getUuid(), look));
+                lastSent[0] = look;
+            }
+        });
 
         KeyBinding key = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "Cosmetics Shop", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_J, KeyBinding.Category.MISC));
