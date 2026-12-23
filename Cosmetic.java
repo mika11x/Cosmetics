@@ -9,11 +9,11 @@ import java.util.*;
 public record Cosmetic(Category category, int style, int theme) {
 
     public enum Category {
-        WINGS("Flügel", "Flamme", "Engel", "Drache", "Kristall", "Falter"),
-        CAPE("Capes", "Phönix", "Sturm", "Lava", "Galaxie", "Matrix", "Aurora", "Neon", "Ozean", "Schnee", "Portal", "Herz"),
-        BAND("Bänder", "Stirnband"),
+        WINGS("Flügel", "Flamme", "Engel", "Drache", "Kristall", "Falter", "Feuer", "Wasser", "Sturm", "Klingen"),
+        CAPE("Capes", "Phönix", "Gewitter", "Lava", "Galaxie", "Matrix", "Aurora", "Neon", "Ozean", "Schnee", "Portal", "Herz", "Inferno", "Komet", "Wirbel"),
+        BAND("Bänder", "Ninja", "Puls", "Lauflicht", "Flammen", "Funken"),
         HAT("Hüte", "Halo", "Hörner", "Krone"),
-        AURA("Auren", "Blitze", "Ringe", "Orbit", "Funken");
+        AURA("Auren", "Feuer", "Wasser", "Blitz", "Eis", "Natur", "Schatten", "Orbit", "Ringe");
 
         public final String title;
         public final String[] styles;
@@ -35,6 +35,26 @@ public record Cosmetic(Category category, int style, int theme) {
                 for (int t = 0; t < THEMES.length; t++) ALL.add(new Cosmetic(c, s, t));
     }
 
+    /** Die passende Farbe, die im Filter "Original" gezeigt wird. */
+    public int naturalTheme() {
+        int[][] natural = {{0, 7, 6, 1, 3, 0, 1, 3, 2}, {0, 1, 0, 3, 2, 2, 5, 1, 1, 3, 5, 0, 4, 8},
+                {0, 5, 1, 0, 4}, {4, 6, 4}, {0, 1, 1, 7, 2, 3, 4, 8}};
+        return natural[category.ordinal()][style];
+    }
+
+    // Zusätzlicher Abstand für Stirnband und Hut, damit 3D-Skinlayer nichts verdecken
+    public static float headSize = 5.2F;
+
+    private static Path sizeFile() {
+        return FabricLoader.getInstance().getConfigDir().resolve("cosmetics-size.txt");
+    }
+
+    public static void changeHeadSize(float amount) {
+        headSize = MathHelper.clamp(headSize + amount, 4.7F, 6.2F);
+        try { Files.writeString(sizeFile(), String.valueOf(headSize)); }
+        catch (IOException e) { e.printStackTrace(); }
+    }
+
     public String title() { return THEMES[theme] + " " + category.styles[style]; }
 
     public String id() { return category.name() + ":" + style + ":" + theme; }
@@ -52,10 +72,11 @@ public record Cosmetic(Category category, int style, int theme) {
 
     public static void load() {
         try {
+            if (Files.exists(sizeFile())) headSize = Float.parseFloat(Files.readString(sizeFile()).trim());
             if (!Files.exists(file())) return;
             var lines = Files.readAllLines(file());
             for (Cosmetic c : ALL) if (lines.contains(c.id())) EQUIPPED.put(c.category, c);
-        } catch (IOException e) { e.printStackTrace(); }
+        } catch (IOException | NumberFormatException e) { e.printStackTrace(); }
     }
 
     public static void toggle(Cosmetic c) {

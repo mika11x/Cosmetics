@@ -93,10 +93,30 @@ public final class CapeArt {
                 float swirl = wave((float) Math.atan2(dy, dx) * 3 + r - t * 0.25F);
                 yield r > 9 ? night : mix(mix(dark, main, swirl), light, Math.max(0, swirl - 0.6F) * 2);
             }
-            default -> { // Pulsierendes Herz
+            case 10 -> { // Pulsierendes Herz
                 float beat = wave(t * 0.3F);
                 int bg = mix(night, dark, beat * (1 - Math.abs(y - 15) / 16F));
                 yield sprite(HEART, x - 5, y - 11, bg, main, mix(main, light, beat));
+            }
+            case 11 -> { // Inferno
+                float flame = (H - y) / (float) H + wave(x * 0.9F + t * 0.25F) * 0.22F + wave(x * 2.1F - t * 0.4F + y * 0.5F) * 0.18F;
+                yield flame < 0.5F ? light : flame < 0.75F ? main : flame < 0.95F ? dark : night;
+            }
+            case 12 -> { // Kometen
+                int sky = night;
+                for (int i = 0; i < 4; i++) {
+                    float head = (t * (0.35F + i * 0.07F) + i * 17) % 52 - 8;
+                    float trail = head - y;
+                    int cx = (3 + i * 5) - (int) (trail * 0.35F);
+                    if (trail >= 0 && trail < 9 && x == cx) sky = trail < 1.5F ? 0xFFFFFFFF : mix(main, night, trail / 9F);
+                }
+                if ((x * 19 + y * 7) % 37 == 0) sky = mix(sky, light, wave(t * 0.15F + x));
+                yield sky;
+            }
+            default -> { // Wirbel
+                float dx = x - 9.5F, dy = y - 15.5F;
+                float v = wave((float) Math.atan2(dy, dx) * 4 + MathHelper.sqrt(dx * dx + dy * dy) * 0.8F - t * 0.2F);
+                yield v > 0.7F ? light : mix(night, main, v);
             }
         };
     }
