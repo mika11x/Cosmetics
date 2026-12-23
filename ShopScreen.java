@@ -24,6 +24,7 @@ public class ShopScreen extends Screen {
     private int page, maxPage;
     private float yaw = 25; // Rückansicht, damit man Flügel und Cape sieht
     private boolean saving;
+    private float tilt; // Neigung: von oben oder unten ansehen
 
     public ShopScreen(Screen parent) {
         super(Text.literal("Cosmetics"));
@@ -138,8 +139,11 @@ public class ShopScreen extends Screen {
                 living.relativeHeadYaw = 0;
                 living.pitch = 0;
             }
-            context.addEntity(state, Math.min(preview * 0.4F, (h - 80) / 2.7F),
-                    new Vector3f(0, state.height / 2 + 0.1F, 0), new Quaternionf().rotateZ((float) Math.PI), null,
+            Quaternionf camera = new Quaternionf().rotateX((float) Math.toRadians(tilt));
+            Quaternionf rotation = new Quaternionf().rotateZ((float) Math.PI).mul(camera);
+            // Um die Körpermitte drehen, damit die Figur im Bild bleibt
+            Vector3f offset = rotation.transform(new Vector3f(0, state.height / 2 + 0.1F, 0)).negate();
+            context.addEntity(state, Math.min(preview * 0.4F, (h - 80) / 2.7F), offset, rotation, camera,
                     px, top + 28, left + w - 2, bottom);
         }
         context.drawCenteredTextWithShadow(textRenderer, "< ziehen >", px + preview / 2, bottom + 4, 0xFFBBBBCC);
@@ -171,7 +175,7 @@ public class ShopScreen extends Screen {
                     for (int i = 1; i <= CapeArt.W; i++) { // gleiche Farben zusammenfassen
                         int next = i < CapeArt.W ? CapeArt.pixel(c, i, j, time) : 0;
                         if (next != color) {
-                            context.fill(x + 12 + start * 2, y + j * 2, x + 12 + i * 2, y + j * 2 + 2, color);
+                            context.fill(x + 12 + start, y + j, x + 12 + i, y + j + 1, color);
                             start = i;
                             color = next;
                         }
@@ -232,6 +236,7 @@ public class ShopScreen extends Screen {
     @Override
     public boolean mouseDragged(Click click, double offsetX, double offsetY) {
         yaw += (float) offsetX * 2;
+        tilt = Math.max(-85, Math.min(85, tilt + (float) offsetY * 2));
         return true;
     }
 

@@ -72,7 +72,7 @@ public class CosmeticRenderer extends FeatureRenderer<PlayerEntityRenderState, P
             m.translate(side * 1.5F, 3, 3.2F);
             m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-side * flap));
             queue.submitCustom(m, RenderLayers.debugQuads(), (entry, vc) ->
-                    Shapes.wing(sink(entry.getPositionMatrix(), vc, time), c, side, time));
+                    Shapes.wing(Shapes.thick(sink(entry.getPositionMatrix(), vc, time), 0.3F), c, side, time));
             m.pop();
         }
     }
@@ -87,14 +87,25 @@ public class CosmeticRenderer extends FeatureRenderer<PlayerEntityRenderState, P
         queue.submitCustom(m, RenderLayers.debugQuads(), (entry, vc) -> {
             Shapes.Sink sink = sink(entry.getPositionMatrix(), vc, -1);
             float wind = 0.025F + Math.min(speed, 1) * 0.05F;
+            int edge = c.color(0, time), lining = CapeArt.mix(edge, 0xFF000000, 0.45F);
+            float cell = 10F / CapeArt.W, d = 0.7F; // d = Dicke
             for (int j = 0; j < CapeArt.H; j++) {
-                float y = j * 0.5F, ny = y + 0.5F;
-                float z = MathHelper.sin(time * 0.2F - y * 0.4F) * y * wind;
-                float nz = MathHelper.sin(time * 0.2F - ny * 0.4F) * ny * wind;
+                float y = j * cell, ny = y + cell;
+                float z = MathHelper.sin(time * 0.2F - y * 0.4F) * y * wind + d;
+                float nz = MathHelper.sin(time * 0.2F - ny * 0.4F) * ny * wind + d;
+                // Innenseite und Seitenkanten
+                sink.quad(lining, lining, -5, y, z - d, 5, y, z - d, 5, ny, nz - d, -5, ny, nz - d);
+                for (float x : new float[]{-5, 5})
+                    sink.quad(edge, edge, x, y, z - d, x, y, z, x, ny, nz, x, ny, nz - d);
+                // Außenseite mit dem Bild
                 for (int i = 0; i < CapeArt.W; i++) {
-                    float x = -5 + i * 0.5F;
+                    float x = -5 + i * cell;
                     int color = CapeArt.pixel(c, i, j, time);
-                    sink.quad(color, color, x, y, z, x + 0.5F, y, z, x + 0.5F, ny, nz, x, ny, nz);
+                    sink.quad(color, color, x, y, z, x + cell, y, z, x + cell, ny, nz, x, ny, nz);
+                }
+                if (j == 0 || j == CapeArt.H - 1) {
+                    float ey = j == 0 ? y : ny, ez = j == 0 ? z : nz;
+                    sink.quad(edge, edge, -5, ey, ez - d, 5, ey, ez - d, 5, ey, ez, -5, ey, ez);
                 }
             }
         });

@@ -12,7 +12,7 @@ public record Cosmetic(Category category, int style, int theme) {
         WINGS("Flügel", "Flamme", "Engel", "Drache", "Kristall", "Falter", "Feuer", "Wasser", "Sturm", "Klingen"),
         CAPE("Capes", "Phönix", "Gewitter", "Lava", "Galaxie", "Matrix", "Aurora", "Neon", "Ozean", "Schnee", "Portal", "Herz", "Inferno", "Komet", "Wirbel"),
         BAND("Bänder", "Ninja", "Puls", "Lauflicht", "Flammen", "Funken"),
-        HAT("Hüte", "Halo", "Hörner", "Krone"),
+        HAT("Hüte", "Halo", "Hörner", "Krone", "Zylinder", "Zauberhut"),
         AURA("Auren", "Feuer", "Wasser", "Blitz", "Eis", "Natur", "Schatten", "Orbit", "Ringe");
 
         public final String title;
@@ -38,7 +38,7 @@ public record Cosmetic(Category category, int style, int theme) {
     /** Die passende Farbe, die im Filter "Original" gezeigt wird. */
     public int naturalTheme() {
         int[][] natural = {{0, 7, 6, 1, 3, 0, 1, 3, 2}, {0, 1, 0, 3, 2, 2, 5, 1, 1, 3, 5, 0, 4, 8},
-                {0, 5, 1, 0, 4}, {4, 6, 4}, {0, 1, 1, 7, 2, 3, 4, 8}};
+                {0, 5, 1, 0, 4}, {4, 6, 4, 6, 3}, {0, 1, 1, 7, 2, 3, 4, 8}};
         return natural[category.ordinal()][style];
     }
 

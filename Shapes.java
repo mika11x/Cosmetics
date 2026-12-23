@@ -213,31 +213,103 @@ public final class Shapes {
         }
     }
 
+    private static int shade(int color, float f) {
+        return (color & 0xFF000000) | (int) ((color >> 16 & 255) * f) << 16
+                | (int) ((color >> 8 & 255) * f) << 8 | (int) ((color & 255) * f);
+    }
+
+    /** Macht aus flachen Formen echte 3D-Körper mit Vorderseite, Rückseite und Kanten. */
+    public static Sink thick(Sink s, float d) {
+        return (a, b, x1, y1, z1, x2, y2, z2, x3, y3, z3, x4, y4, z4) -> {
+            if ((a >>> 24) < 255 || (b >>> 24) < 255) {
+                s.quad(a, b, x1, y1, z1, x2, y2, z2, x3, y3, z3, x4, y4, z4);
+                return;
+            }
+            int sa = shade(a, 0.55F), sb = shade(b, 0.55F);
+            s.quad(shade(a, 0.75F), shade(b, 0.75F), x1, y1, z1 - d, x2, y2, z2 - d, x3, y3, z3 - d, x4, y4, z4 - d);
+            s.quad(sa, sa, x1, y1, z1 - d, x2, y2, z2 - d, x2, y2, z2 + d, x1, y1, z1 + d);
+            s.quad(sa, sb, x2, y2, z2 - d, x2, y2, z2 + d, x3, y3, z3 + d, x3, y3, z3 - d);
+            s.quad(sb, sb, x3, y3, z3 - d, x4, y4, z4 - d, x4, y4, z4 + d, x3, y3, z3 + d);
+            s.quad(sb, sa, x4, y4, z4 - d, x4, y4, z4 + d, x1, y1, z1 + d, x1, y1, z1 - d);
+            s.quad(a, b, x1, y1, z1 + d, x2, y2, z2 + d, x3, y3, z3 + d, x4, y4, z4 + d);
+        };
+    }
+
+    // Runder Körper (Zylinder, Kegel oder Scheibe) mit Licht und Schatten; y0 unten, y1 oben
+    private static void round(Sink s, int color, float cx, float cz, float y0, float r0, float y1, float r1) {
+        for (int i = 0; i < 20; i++) {
+            float a = i * MathHelper.TAU / 20, b = (i + 1) * MathHelper.TAU / 20;
+            int col = shade(color, 0.72F + 0.28F * cos(a - 0.8F));
+            s.quad(col, col, cx + cos(a) * r0, y0, cz + sin(a) * r0, cx + cos(b) * r0, y0, cz + sin(b) * r0,
+                    cx + cos(b) * r1, y1, cz + sin(b) * r1, cx + cos(a) * r1, y1, cz + sin(a) * r1);
+        }
+    }
+
     public static void hat(Sink s, Cosmetic c, float r, float time) {
         int dark = c.color(0, time), main = c.color(1, time), light = c.color(2, time);
-        float lift = r - 4.7F;
-        if (c.style() == 0) {
-            float y = -12 - lift + sin(time * 0.1F) * 0.5F;
-            for (int i = 0; i < 24; i++) {
-                float a = i * MathHelper.TAU / 24 + time * 0.03F, b = a + MathHelper.TAU / 24;
-                s.quad(i % 6 == 0 ? 0xFFFFFFFF : light, main, cos(a) * 3, y, sin(a) * 3, cos(b) * 3, y, sin(b) * 3,
-                        cos(b) * 4.8F, y - 0.4F, sin(b) * 4.8F, cos(a) * 4.8F, y - 0.4F, sin(a) * 4.8F);
-            }
-        } else if (c.style() == 1) {
-            for (int k : new int[]{-1, 1}) {
-                flat(s, dark, main, -2, k * 2, -8 - lift, k * 4.5F, -8 - lift, k * 6, -11 - lift, k * 4, -11 - lift);
-                flat(s, main, light, -2, k * 4, -11 - lift, k * 6, -11 - lift, k * 5, -14 - lift, k * 5, -14 - lift);
-            }
-        } else {
-            float base = -8.2F - lift;
-            ringBand(s, main, dark, r, base - 1.4F, base);
-            for (float x = -3.5F; x <= 3.6F; x += 3.5F) {
-                for (float z : new float[]{-r - 0.02F, r + 0.02F}) {
-                    s.quad(main, light, x - 1.2F, base - 1.4F, z, x + 1.2F, base - 1.4F, z, x, base - 4, z, x, base - 4, z);
-                    s.quad(main, light, z, base - 1.4F, x - 1.2F, z, base - 1.4F, x + 1.2F, z, base - 4, x, z, base - 4, x);
+        float lift = r - 4.7F, top = -8.3F - lift;
+        switch (c.style()) {
+            case 0 -> { // Halo als dicker Ring
+                float y = -12 - lift + sin(time * 0.1F) * 0.5F;
+                round(s, main, 0, 0, y, 4.8F, y - 1, 4.8F);
+                round(s, dark, 0, 0, y, 3.4F, y - 1, 3.4F);
+                round(s, light, 0, 0, y - 1, 4.8F, y - 1, 3.4F);
+                round(s, main, 0, 0, y, 4.8F, y, 3.4F);
+                for (int i = 0; i < 3; i++) {
+                    float a = time * 0.1F + i * MathHelper.TAU / 3;
+                    spark(s, 0xFFFFFFFF, cos(a) * 4.9F, y - 0.5F, sin(a) * 4.9F, 0.5F, 0.9F);
                 }
             }
-            diamond(s, 0xFFFFFFFF, 0, base - 0.7F, 0.5F, 0.6F, -r - 0.08F);
+            case 1 -> { // Gebogene Hörner aus Segmenten
+                for (int k : new int[]{-1, 1}) {
+                    float x = k * 3, y = top + 0.5F, radius = 1.4F;
+                    for (int i = 0; i < 6; i++) {
+                        float nx = x + k * (1.1F - i * 0.2F), ny = y - 1.1F, nr = radius - 0.22F;
+                        int col = i < 2 ? dark : i < 4 ? main : light;
+                        round(s, col, x, -1.5F, y, radius, (y + ny) / 2, (radius + nr) / 2 + 0.05F);
+                        x = (x + nx) / 2; y = (y + ny) / 2;
+                        round(s, col, x, -1.5F, y, (radius + nr) / 2, ny, Math.max(0, nr));
+                        x = nx; y = ny; radius = nr;
+                    }
+                }
+            }
+            case 2 -> { // Krone mit Zacken und Edelsteinen
+                Sink solid = thick(s, 0.35F);
+                float base = top + 0.3F;
+                ringBand(solid, main, dark, r, base - 1.5F, base);
+                for (float x = -3.5F; x <= 3.6F; x += 3.5F) {
+                    for (float z : new float[]{-r, r}) {
+                        solid.quad(main, light, x - 1.3F, base - 1.5F, z, x + 1.3F, base - 1.5F, z, x, base - 4.2F, z, x, base - 4.2F, z);
+                        solid.quad(main, light, z, base - 1.5F, x - 1.3F, z, base - 1.5F, x + 1.3F, z, base - 4.2F, x, z, base - 4.2F, x);
+                        spark(s, 0xFFFFFFFF, x, base - 4.4F, z, 0.45F, 0.45F);
+                    }
+                }
+                spark(s, light, 0, base - 0.75F, -r - 0.5F, 0.8F, 0.8F);
+                spark(s, light, 0, base - 0.75F, r + 0.5F, 0.8F, 0.8F);
+            }
+            case 3 -> { // Zylinder
+                round(s, dark, 0, 0, top, 6.2F, top, 0);
+                round(s, dark, 0, 0, top, 6.2F, top - 0.7F, 6.2F);
+                round(s, main, 0, 0, top - 0.7F, 6.2F, top - 0.7F, 3.8F);
+                round(s, main, 0, 0, top - 0.7F, 3.9F, top - 2.2F, 3.9F);
+                round(s, dark, 0, 0, top - 2.2F, 3.8F, top - 7.5F, 4.1F);
+                round(s, main, 0, 0, top - 7.5F, 4.1F, top - 7.5F, 0);
+                spark(s, light, 0, top - 1.45F, 4.2F, 0.8F, 0.8F);
+            }
+            default -> { // Zauberhut mit schwankender Spitze und Sternen
+                round(s, dark, 0, 0, top, 7.5F, top - 0.5F, 7.2F);
+                round(s, main, 0, 0, top - 0.5F, 7.2F, top - 0.5F, 4);
+                float x = 0, y = top - 0.5F, radius = 4.5F;
+                for (int i = 0; i < 6; i++) {
+                    float nx = x + i * i * 0.07F + sin(time * 0.1F) * i * 0.07F, ny = y - 1.7F, nr = radius - 0.74F;
+                    round(s, i == 0 ? light : i % 2 == 0 ? main : dark, x, 0, y, radius, ny, Math.max(0, nr));
+                    x = nx; y = ny; radius = nr;
+                }
+                for (int i = 0; i < 4; i++) {
+                    float a = time * 0.06F + i * MathHelper.TAU / 4;
+                    spark(s, light, cos(a) * 6, top - 6 + sin(time * 0.15F + i) * 2, sin(a) * 6, 0.45F, 0.8F);
+                }
+            }
         }
     }
 
