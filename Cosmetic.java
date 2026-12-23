@@ -10,7 +10,7 @@ public record Cosmetic(Category category, int style, int theme) {
 
     public enum Category {
         WINGS("Flügel", "Flamme", "Engel", "Drache", "Kristall", "Falter"),
-        CAPE("Capes", "Phönix", "Stern", "Blitz", "Herz", "Wellen", "Galaxie", "Streifen"),
+        CAPE("Capes", "Phönix", "Sturm", "Lava", "Galaxie", "Matrix", "Aurora", "Neon", "Ozean", "Schnee", "Portal", "Herz"),
         BAND("Bänder", "Stirnband"),
         HAT("Hüte", "Halo", "Hörner", "Krone"),
         AURA("Auren", "Blitze", "Ringe", "Orbit", "Funken");
@@ -62,6 +62,29 @@ public record Cosmetic(Category category, int style, int theme) {
         if (!EQUIPPED.remove(c.category, c)) EQUIPPED.put(c.category, c);
         try {
             Files.write(file(), EQUIPPED.values().stream().map(Cosmetic::id).toList());
+        } catch (IOException e) { e.printStackTrace(); }
+    }
+
+    // Gespeicherte Kombinationen (Plätze 0 bis 4)
+    private static Path outfit(int slot) {
+        return FabricLoader.getInstance().getConfigDir().resolve("cosmetics-outfit" + slot + ".txt");
+    }
+
+    public static boolean hasOutfit(int slot) { return Files.exists(outfit(slot)); }
+
+    public static void saveOutfit(int slot) {
+        try {
+            Files.write(outfit(slot), EQUIPPED.values().stream().map(Cosmetic::id).toList());
+        } catch (IOException e) { e.printStackTrace(); }
+    }
+
+    public static void loadOutfit(int slot) {
+        if (!hasOutfit(slot)) return;
+        try {
+            var lines = Files.readAllLines(outfit(slot));
+            EQUIPPED.clear();
+            for (Cosmetic c : ALL) if (lines.contains(c.id())) EQUIPPED.put(c.category, c);
+            Files.write(file(), lines);
         } catch (IOException e) { e.printStackTrace(); }
     }
 }

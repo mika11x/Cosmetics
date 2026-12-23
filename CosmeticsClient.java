@@ -50,9 +50,20 @@ public class CosmeticsClient implements ClientModInitializer {
 
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (screen instanceof GameMenuScreen) {
-                Screens.getButtons(screen).add(ButtonWidget
-                        .builder(Text.literal("Shop"), b -> client.setScreen(new ShopScreen(screen)))
-                        .dimensions(4, 4, 80, 20)
+                // Unterster breiter Button (Speichern/Verlassen) rückt nach unten, der Shop nimmt seinen Platz ein
+                var buttons = Screens.getButtons(screen);
+                var last = buttons.stream().filter(w -> w.getWidth() >= 180)
+                        .max(java.util.Comparator.comparingInt(w -> w.getY())).orElse(null);
+                int x = width / 2 - 102, y = height - 28, w2 = 204;
+                if (last != null) {
+                    x = last.getX();
+                    y = last.getY();
+                    w2 = last.getWidth();
+                    last.setY(y + 24);
+                }
+                buttons.add(ButtonWidget
+                        .builder(Text.literal("Cosmetics Shop"), b -> client.setScreen(new ShopScreen(screen)))
+                        .dimensions(x, y, w2, 20)
                         .build());
             }
         });

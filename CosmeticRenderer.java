@@ -52,6 +52,7 @@ public class CosmeticRenderer extends FeatureRenderer<PlayerEntityRenderState, P
             m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-side * flap));
             queue.submitCustom(m, RenderLayers.debugQuads(), (entry, vc) -> {
                 Matrix4f mat = entry.getPositionMatrix();
+                bend = time;
                 switch (c.style()) {
                     case 0 -> { // Flamme
                         feathers(mat, vc, side, time, 11, 17, 0.0F, dark, main);
@@ -98,6 +99,7 @@ public class CosmeticRenderer extends FeatureRenderer<PlayerEntityRenderState, P
                                 side * 8, 8, 0.1F,  side * 6, 7, 0.1F);
                     }
                 }
+                bend = -1;
             });
             queue.submitCustom(m, RenderLayers.lightning(), (entry, vc) -> {
                 Matrix4f mat = entry.getPositionMatrix();
@@ -123,13 +125,22 @@ public class CosmeticRenderer extends FeatureRenderer<PlayerEntityRenderState, P
             float tx = x + side * (2 + p * len * 0.7F) + MathHelper.sin(time * 0.2F + i) * 0.5F;
             float ty = y + len * (1 - p * 0.55F);
             float mx = (x + tx) / 2 + side * 1.8F, my = (y + ty) / 2;
+            int rim = 0xFF000000 | (base >> 1 & 0x7F7F7F);
+            // dunkler Rand
+            gradient(mat, vc, rim, rim, x - side * 0.3F, y - 0.4F, z - 0.03F,  x + side * 2.4F, y - 0.9F, z - 0.03F,
+                    mx + side * 0.5F, my, z - 0.03F,  mx - side * 2.9F, my + 1.2F, z - 0.03F);
+            gradient(mat, vc, rim, tip, mx - side * 2.9F, my + 1.2F, z - 0.03F,  mx + side * 0.5F, my, z - 0.03F,
+                    tx + side * 0.5F, ty + 0.7F, z - 0.03F,  tx + side * 0.5F, ty + 0.7F, z - 0.03F);
+            // Federblatt
             gradient(mat, vc, base, tip, x, y, z,  x + side * 2, y - 0.5F, z,  mx, my, z,  mx - side * 2.4F, my + 1, z);
             gradient(mat, vc, tip, tip, mx - side * 2.4F, my + 1, z,  mx, my, z,  tx, ty, z,  tx, ty, z);
+            // heller Kiel
+            gradient(mat, vc, tip, base, x + side, y, z + 0.05F,  x + side * 1.35F, y, z + 0.05F,
+                    tx, ty, z + 0.05F,  tx, ty, z + 0.05F);
         }
     }
 
     private void cape(MatrixStack m, OrderedRenderCommandQueue queue, Cosmetic c, float time, float speed) {
-        int dark = c.color(0, time), main = c.color(1, time), light = c.color(2, time);
         m.push();
         getContextModel().body.applyTransform(m);
         m.scale(1 / 16F, 1 / 16F, 1 / 16F);
@@ -138,50 +149,16 @@ public class CosmeticRenderer extends FeatureRenderer<PlayerEntityRenderState, P
         m.multiply(RotationAxis.POSITIVE_X.rotationDegrees(angle));
         queue.submitCustom(m, RenderLayers.debugQuads(), (entry, vc) -> {
             Matrix4f mat = entry.getPositionMatrix();
-            gradient(mat, vc, 0xFF0C0C12, dark, -5, 0, 0,  5, 0, 0,  5, 16, 0,  -5, 16, 0);
-            float z = 0.08F;
-            switch (c.style()) {
-                case 0 -> { // Phönix
-                    diamond(mat, vc, light, 0, 8, 1.2F, 4, z);
-                    for (int side : new int[]{-1, 1})
-                        gradient(mat, vc, main, light, side, 7, z,  side * 4.5F, 3, z,  side * 3.5F, 7, z,  side, 9, z);
+            float wind = 0.025F + Math.min(speed, 1) * 0.05F;
+            for (int j = 0; j < CapeArt.H; j++) {
+                float y = j * 0.5F, ny = y + 0.5F;
+                float z = MathHelper.sin(time * 0.2F - y * 0.4F) * y * wind;
+                float nz = MathHelper.sin(time * 0.2F - ny * 0.4F) * ny * wind;
+                for (int i = 0; i < CapeArt.W; i++) {
+                    float x = -5 + i * 0.5F;
+                    int color = CapeArt.pixel(c, i, j, time);
+                    gradient(mat, vc, color, color, x, y, z,  x + 0.5F, y, z,  x + 0.5F, ny, nz,  x, ny, nz);
                 }
-                case 1 -> { diamond(mat, vc, main, 0, 8, 1, 6, z); diamond(mat, vc, main, 0, 8, 4.5F, 1.2F, z);
-                            diamond(mat, vc, light, 0, 8, 1.5F, 1.5F, z + 0.02F); }
-                case 2 -> {
-                    gradient(mat, vc, light, light, 0, 2, z,  3, 2, z,  0.5F, 9, z,  -2, 9, z);
-                    gradient(mat, vc, main, main, -1, 8, z,  2.5F, 8, z,  -2.5F, 15, z,  -1, 9.5F, z);
-                }
-                case 3 -> { diamond(mat, vc, main, -1.6F, 6.5F, 2.4F, 2.4F, z); diamond(mat, vc, main, 1.6F, 6.5F, 2.4F, 2.4F, z);
-                            gradient(mat, vc, main, light, -4, 6.5F, z,  4, 6.5F, z,  0, 12, z,  0, 12, z); }
-                case 4 -> {
-                    for (int row = 0; row < 4; row++)
-                        for (int i = 0; i < 10; i++) {
-                            float x = -5 + i, y = 4 + row * 3 + MathHelper.sin(i * 0.8F + time * 0.15F + row);
-                            float ny = 4 + row * 3 + MathHelper.sin((i + 1) * 0.8F + time * 0.15F + row);
-                            gradient(mat, vc, light, main, x, y, z,  x + 1, ny, z,  x + 1, ny + 1, z,  x, y + 1, z);
-                        }
-                }
-                case 5 -> {
-                    for (int i = 0; i < 22; i++) {
-                        float x = -4.3F + (i * 37 % 86) / 10F, y = 0.8F + (i * 53 % 144) / 10F;
-                        float size = 0.25F + 0.3F * Math.abs(MathHelper.sin(time * 0.08F + i));
-                        diamond(mat, vc, i % 3 == 0 ? light : main, x, y, size, size, z);
-                    }
-                }
-                default -> {
-                    for (int i = 0; i < 4; i++)
-                        gradient(mat, vc, i % 2 == 0 ? main : light, main, -5, 2 + i * 3, z,  5, i * 3, z,
-                                5, 1.5F + i * 3, z,  -5, 3.5F + i * 3, z);
-                }
-            }
-            gradient(mat, vc, main, main, -5, 15, z,  5, 15, z,  5, 16, z,  -5, 16, z);
-        });
-        queue.submitCustom(m, RenderLayers.lightning(), (entry, vc) -> {
-            Matrix4f mat = entry.getPositionMatrix();
-            for (int i = 0; i < 10; i++) { // aufsteigende Funken
-                float x = -4.5F + (i * 37 % 90) / 10F, y = 16 - (time * 0.15F + i * 5.3F) % 15;
-                diamond(mat, vc, (light & 0xFFFFFF) | 0x99000000, x, y, 0.3F, 0.6F, 0.15F);
             }
         });
         m.pop();
@@ -310,18 +287,27 @@ public class CosmeticRenderer extends FeatureRenderer<PlayerEntityRenderState, P
     }
 
     // Die ersten zwei Ecken bekommen Farbe a, die letzten zwei Farbe b
+    // Solange bend >= 0 ist, schwingen weiter außen liegende Punkte stärker nach
+    private float bend = -1;
+
+    private void vertex(Matrix4f mat, VertexConsumer vc, int color, float x, float y, float z) {
+        if (bend >= 0) z += MathHelper.sin(bend * 0.12F - Math.abs(x) * 0.18F) * Math.abs(x) * 0.12F;
+        vc.vertex(mat, x, y, z).color(color);
+    }
+
+    // Die ersten zwei Ecken bekommen Farbe a, die letzten zwei Farbe b
     private void gradient(Matrix4f mat, VertexConsumer vc, int a, int b,
                           float x1, float y1, float z1, float x2, float y2, float z2,
                           float x3, float y3, float z3, float x4, float y4, float z4) {
-        vc.vertex(mat, x1, y1, z1).color(a);
-        vc.vertex(mat, x2, y2, z2).color(a);
-        vc.vertex(mat, x3, y3, z3).color(b);
-        vc.vertex(mat, x4, y4, z4).color(b);
+        vertex(mat, vc, a, x1, y1, z1);
+        vertex(mat, vc, a, x2, y2, z2);
+        vertex(mat, vc, b, x3, y3, z3);
+        vertex(mat, vc, b, x4, y4, z4);
         // Rückseite
-        vc.vertex(mat, x4, y4, z4).color(b);
-        vc.vertex(mat, x3, y3, z3).color(b);
-        vc.vertex(mat, x2, y2, z2).color(a);
-        vc.vertex(mat, x1, y1, z1).color(a);
+        vertex(mat, vc, b, x4, y4, z4);
+        vertex(mat, vc, b, x3, y3, z3);
+        vertex(mat, vc, a, x2, y2, z2);
+        vertex(mat, vc, a, x1, y1, z1);
     }
 
     // Ein Blitzstück als Kreuz aus zwei Flächen, beidseitig sichtbar
