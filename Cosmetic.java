@@ -45,6 +45,19 @@ public record Cosmetic(Category category, int style, int theme) {
     // Zusätzlicher Abstand für Stirnband und Hut, damit 3D-Skinlayer nichts verdecken
     public static float headSize = 5.2F;
 
+    /** FPS-Modus: weniger Flächen, deutlich schneller. Standardmäßig an. */
+    public static boolean fast = true;
+
+    private static Path fastFile() {
+        return FabricLoader.getInstance().getConfigDir().resolve("cosmetics-fps.txt");
+    }
+
+    public static void toggleFast() {
+        fast = !fast;
+        try { Files.writeString(fastFile(), String.valueOf(fast)); }
+        catch (IOException e) { e.printStackTrace(); }
+    }
+
     private static Path sizeFile() {
         return FabricLoader.getInstance().getConfigDir().resolve("cosmetics-size.txt");
     }
@@ -72,6 +85,7 @@ public record Cosmetic(Category category, int style, int theme) {
 
     public static void load() {
         try {
+            if (Files.exists(fastFile())) fast = Boolean.parseBoolean(Files.readString(fastFile()).trim());
             if (Files.exists(sizeFile())) headSize = Float.parseFloat(Files.readString(sizeFile()).trim());
             if (!Files.exists(file())) return;
             var lines = Files.readAllLines(file());
@@ -107,5 +121,27 @@ public record Cosmetic(Category category, int style, int theme) {
             for (Cosmetic c : ALL) if (lines.contains(c.id())) EQUIPPED.put(c.category, c);
             Files.write(file(), lines);
         } catch (IOException e) { e.printStackTrace(); }
+    }
+
+    /** Das Aussehen eines anderen Spielers. */
+    public record Look(List<Cosmetic> items, float headSize) {}
+
+    public static final Map<UUID, Look> OTHERS = new HashMap<>();
+
+    public static String myLook() {
+        var parts = new ArrayList<>(EQUIPPED.values().stream().map(Cosmetic::id).toList());
+        parts.add("size=" + headSize);
+        return String.join(",", parts);
+    }
+
+    public static Look parseLook(String text) {
+        var parts = Arrays.asList(text.split(","));
+        float size = 5.2F;
+        for (String part : parts) {
+            if (!part.startsWith("size=")) continue;
+            try { size = MathHelper.clamp(Float.parseFloat(part.substring(5)), 4.7F, 6.2F); }
+            catch (NumberFormatException ignored) { }
+        }
+        return new Look(ALL.stream().filter(c -> parts.contains(c.id())).toList(), size);
     }
 }

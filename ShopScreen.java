@@ -74,6 +74,10 @@ public class ShopScreen extends Screen {
             if (i < 0) context.drawCenteredTextWithShadow(textRenderer, "O", fx + 6, top + 9, 0xFFFFFFFF);
             hits.add(new Hit(fx, top + 7, 12, 12, () -> { filter = value; page = 0; }));
         }
+        if (w >= 350) {
+            button(context, left + w - 92, top + 6, 68, 14, Cosmetic.fast ? "FPS: An" : "FPS: Aus", Cosmetic.fast,
+                    mouseX, mouseY, Cosmetic::toggleFast);
+        }
         button(context, left + w - 20, top + 6, 14, 14, "x", false, mouseX, mouseY, this::close);
 
         // Seitenleiste
@@ -170,15 +174,16 @@ public class ShopScreen extends Screen {
                     Shapes.wing(flat(context, x + 32 + side * 2, y + 30, 1.3F), c, side, time);
             }
             case CAPE -> {
-                for (int j = 0; j < CapeArt.H; j++) {
-                    int start = 0, color = CapeArt.pixel(c, 0, j, time);
-                    for (int i = 1; i <= CapeArt.W; i++) { // gleiche Farben zusammenfassen
-                        int next = i < CapeArt.W ? CapeArt.pixel(c, i, j, time) : 0;
-                        if (next != color) {
-                            context.fill(x + 12 + start, y + j, x + 12 + i, y + j + 1, color);
-                            start = i;
-                            color = next;
-                        }
+                int[] image = CapeArt.frame(c);
+                int step = Cosmetic.fast ? 2 : 1;
+                for (int j = 0; j < CapeArt.H; j += step) {
+                    int start = 0, color = image[j * CapeArt.W];
+                    for (int i = step; i <= CapeArt.W; i += step) { // gleiche Farben zusammenfassen
+                        int next = i < CapeArt.W ? image[j * CapeArt.W + i] : 0;
+                        if (next == color) continue;
+                        context.fill(x + 12 + start, y + j, x + 12 + i, y + j + step, color);
+                        start = i;
+                        color = next;
                     }
                 }
             }
@@ -200,8 +205,9 @@ public class ShopScreen extends Screen {
             float minY = Math.min(Math.min(ys[0], ys[1]), Math.min(ys[2], ys[3]));
             float maxY = Math.max(Math.max(ys[0], ys[1]), Math.max(ys[2], ys[3]));
             int first = (int) Math.floor(minY), last = Math.max(first + 1, Math.round(maxY));
-            for (int row = first; row < last; row++) {
-                float line = Math.max(minY, Math.min(maxY, row + 0.5F));
+            int step = Cosmetic.fast ? 2 : 1;
+            for (int row = first; row < last; row += step) {
+                float line = Math.max(minY, Math.min(maxY, row + step / 2F));
                 float from = Float.MAX_VALUE, to = -Float.MAX_VALUE;
                 for (int i = 0; i < 4; i++) {
                     int j = (i + 1) % 4;
@@ -213,7 +219,7 @@ public class ShopScreen extends Screen {
                 }
                 if (from > to) continue;
                 int start = Math.round(from);
-                context.fill(start, row, Math.max(start + 1, Math.round(to)), row + 1, row - first < (last - first) / 2 ? a : b);
+                context.fill(start, row, Math.max(start + 1, Math.round(to)), Math.min(last, row + step), row - first < (last - first) / 2 ? a : b);
             }
         };
     }
